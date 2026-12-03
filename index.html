@@ -113,7 +113,7 @@ textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:1
   </div>
 
   <section class="card">
-    <div class="sh"><h2>How did today feel?</h2><small>Tap the wheel, go deeper, add</small></div>
+    <div class="sh"><h2>How did today feel?</h2><small>Colour, then outer ring</small></div>
     <div class="wheelbox"><svg id="wheel" viewBox="0 0 320 320" role="img" aria-label="Feelings wheel"></svg></div>
     <div class="pick"><div class="lbl" id="addLbl">Pick a core feeling</div><div class="chips" id="addChips"></div></div>
     <div class="pick"><div class="lbl">Today's feelings</div><div class="chips" id="picked"></div></div>
@@ -227,21 +227,25 @@ function drawWheel(){
  }else{h+=`<circle cx="${C}" cy="${C}" r="134" fill="none" stroke="var(--line)" stroke-width="44" stroke-dasharray="3 6"/>`}
  h+=`<circle cx="${C}" cy="${C}" r="46" fill="var(--card)"/>`;
  h+=`<text class="ctr" x="${C}" y="${C-(selCore?6:0)}">${esc(selSec||selCore||'Start')}</text>`;
- if(selCore)h+=`<text class="ctr2" x="${C}" y="${C+12}">${selSec?esc(selCore):'pick deeper'}</text>`;
+ if(selCore)h+=`<text class="ctr2" x="${C}" y="${C+12}">${selSec?'added ✓':'tap outer ring'}</text>`;
  $('wheel').innerHTML=h;
  const chips=[];
- if(!selCore){$('addLbl').textContent='Pick a core feeling'}
- else if(!selSec){$('addLbl').textContent='Add it as is, or pick on the outer ring';chips.push([selCore,selCore])}
- else{$('addLbl').textContent='Add the closest word';chips.push([selSec,selCore+' > '+selSec]);W[selCore][selSec].forEach(t=>chips.push([t,selCore+' > '+selSec+' > '+t]))}
- $('addChips').innerHTML=chips.map(([l,p])=>`<button class="chip fp" style="background:${COL[selCore]}" data-addf="${esc(p)}">+ ${esc(l)}</button>`).join('');
+ if(!selCore){$('addLbl').textContent='Tap a colour, then tap a feeling on the outer ring to add it'}
+ else if(!selSec){$('addLbl').textContent='Tap the outer ring to add a feeling, or add just this one';chips.push([selCore,selCore])}
+ else{$('addLbl').textContent='Added '+selSec+'. Want a more precise word?';W[selCore][selSec].forEach(t=>chips.push([t,selCore+' > '+selSec+' > '+t]))}
+ $('addChips').innerHTML=chips.map(([l,p])=>`<button class="chip fp" style="background:${COL[selCore]}" data-addf="${esc(p)}">${selSec?'':'+ '}${esc(l)}</button>`).join('');
 }
+function addFeeling(p){if(!cur.feelings.some(f=>f.path===p)){cur.feelings.push({core:p.split(' > ')[0],path:p});changed()}renderPicked()}
 $('wheel').addEventListener('click',e=>{const p=e.target.closest('path');if(!p)return;
  if(p.dataset.core){selCore=selCore===p.dataset.core?null:p.dataset.core;selSec=null}
- else if(p.dataset.sec){selSec=selSec===p.dataset.sec?null:p.dataset.sec}
+ else if(p.dataset.sec){const s=p.dataset.sec,path=selCore+' > '+s;
+  if(selSec===s){selSec=null}else{selSec=s;if(!cur.feelings.some(f=>f.path.startsWith(path)))addFeeling(path)}}
  drawWheel()});
 $('addChips').addEventListener('click',e=>{const b=e.target.closest('[data-addf]');if(!b)return;const p=b.dataset.addf;
- if(!cur.feelings.some(f=>f.path===p)){cur.feelings.push({core:p.split(' > ')[0],path:p});changed()}
- selCore=null;selSec=null;drawWheel();renderPicked()});
+ if(selSec){const base=selCore+' > '+selSec,i=cur.feelings.findIndex(f=>f.path===base);
+  if(i>=0&&p!==base){cur.feelings[i]={core:selCore,path:p};changed();renderPicked()}else addFeeling(p)}
+ else addFeeling(p);
+ selCore=null;selSec=null;drawWheel()});
 
 /* ---------- today render ---------- */
 function renderPicked(){
