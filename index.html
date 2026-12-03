@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, personal, quick — a 30-second evening check-in.
+   IDEA: a mood ring / pocket diary page; the feelings wheel is the object.
+   PICTURE: the wheel itself, large, at the top of Today.
+   COLOUR and TYPE: warm paper white or deep night; each core feeling owns its colour; Figtree throughout.
+   LAYOUT: one calm column under 720px; wheel then chips; Review is a calendar, habit rows, comparison bars. */
+:root{color-scheme:light dark;--bg:light-dark(#faf9f6,#14161b);--card:light-dark(#ffffff,#1c1f26);--ink:light-dark(#1b1d22,#eceef2);--mute:light-dark(#6b6f78,#9aa0ab);--line:light-dark(#e6e3dc,#2c3039);--acc:light-dark(#1b1d22,#eceef2);
+--Happy:#e8a400;--Sad:#3b6fd8;--Angry:#dc4436;--Fearful:#16a085;--Surprised:#8e5bd6;--Disgusted:#7d8f2e;--Bad:#7a7f8a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:16px max(4vw,14px) 64px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;margin-bottom:12px}
+.top h1{font-size:32px;font-weight:800}
+.tabs{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
+.tabs button{border:0;background:none;padding:8px 18px;border-radius:999px;min-height:40px;font-weight:600;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.status{font-size:13px;color:var(--mute);min-height:20px}
+.dayrow{display:flex;align-items:center;gap:8px;margin:6px 0 4px}
+.dayrow .d{font-size:18px;font-weight:600;flex:1;text-align:center;line-height:1.25}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:18px}
+.ib:disabled{opacity:.35}
+</style>
+<div class="wrap">
+<header class="top">
+  <h1>Daily log</h1>
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tabToday" aria-selected="true">Today</button>
+    <button role="tab" id="tabReview" aria-selected="false">Review</button>
+  </nav>
+</header>
+<div class="srow"><div class="status" id="status">Starting…</div><button class="link" id="setBtn">Settings</button></div>
+<style>
+.srow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.setup{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:10px}
+.setup label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
+.setup input{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;min-height:44px;font-size:16px;margin-top:4px}
+.setup p{margin:0 0 4px;font-size:15px}
+.setup .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+</style>
+<section class="setup" id="setup" hidden>
+  <h2 style="font-size:20px">GitHub storage</h2>
+  <p class="empty">Entries are saved as JSON files in a private repo of yours. Use a fine-grained token limited to that one repo, with Contents: Read and write. It is kept only in this browser.</p>
+  <label>GitHub username<input id="ghO" autocomplete="username" spellcheck="false"></label>
+  <label>Data repo<input id="ghR" placeholder="daily-log-data" spellcheck="false"></label>
+  <label>Token<input id="ghT" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+  <div class="row"><button class="btn" id="ghSave">Connect</button><button class="link" id="ghOut">Forget token on this device</button><span class="status" id="ghMsg"></span></div>
+</section>
+
+<style>
+section.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:14px}
+.sh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}
+.sh h2{font-size:20px;font-weight:700}
+.sh small{color:var(--mute);font-size:13px}
+.wheelbox{display:grid;place-items:center}
+#wheel{width:min(100%,380px);aspect-ratio:1;display:block;touch-action:manipulation}
+#wheel path{cursor:pointer;stroke:var(--card);stroke-width:2;transition:opacity .2s}
+#wheel text{pointer-events:none;font-size:10.5px;font-weight:600;fill:#fff;text-anchor:middle;dominant-baseline:middle}
+#wheel .ctr{fill:var(--ink);font-size:14px}
+#wheel .ctr2{fill:var(--mute);font-size:11px;font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:40px;font-size:15px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.add{border-style:dashed;color:var(--mute)}
+.chip .x{opacity:.6;font-weight:700}
+.pick{margin-top:12px;min-height:44px}
+.pick .lbl{font-size:13px;color:var(--mute);margin-bottom:6px}
+.fp{color:#fff;border:0}
+.intens{display:flex;gap:6px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.intens span{font-size:13px;color:var(--mute);margin-right:4px}
+.intens button{width:44px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.intens button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.hab{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.hab:first-child{border-top:0}
+.hab label{display:flex;align-items:center;gap:12px;flex:1;min-height:44px;font-size:17px;cursor:pointer}
+.hab input{width:24px;height:24px;accent-color:var(--Fearful)}
+.why{display:flex;gap:6px;flex-wrap:wrap;width:100%;padding-left:36px}
+.why .chip{min-height:34px;padding:4px 12px;font-size:13px}
+textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px;font:16px/1.5 inherit;color:inherit;resize:vertical}
+.addrow{display:flex;gap:8px;margin-top:10px}
+.addrow input{flex:1;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;min-height:44px;font-size:16px}
+.addrow button,.btn{border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 16px;min-height:44px;font-weight:600}
+.link{border:0;background:none;color:var(--mute);text-decoration:underline;font-size:13px;padding:6px}
+.empty{color:var(--mute);font-size:15px}
+</style>
+<main id="viewToday">
+  <div class="dayrow">
+    <button class="ib" id="prev" aria-label="Previous day">‹</button>
+    <div class="d" id="dayLabel"></div>
+    <button class="ib" id="next" aria-label="Next day">›</button>
+  </div>
+
+  <section class="card">
+    <div class="sh"><h2>How did today feel?</h2><small>Tap the wheel, go deeper, add</small></div>
+    <div class="wheelbox"><svg id="wheel" viewBox="0 0 320 320" role="img" aria-label="Feelings wheel"></svg></div>
+    <div class="pick"><div class="lbl" id="addLbl">Pick a core feeling</div><div class="chips" id="addChips"></div></div>
+    <div class="pick"><div class="lbl">Today's feelings</div><div class="chips" id="picked"></div></div>
+    <div class="intens" id="intens"><span>Intensity</span></div>
+  </section>
+
+  <section class="card">
+    <div class="sh"><h2>Outside work</h2><button class="link" data-edit="act">Edit list</button></div>
+    <div class="chips" id="acts"></div>
+    <div class="addrow" id="actAdd" hidden><input id="actIn" placeholder="New activity" maxlength="30"><button id="actBtn">Add</button></div>
+  </section>
+
+  <section class="card">
+    <div class="sh"><h2>Habits</h2><button class="link" data-edit="hab">Edit list</button></div>
+    <div id="habs"></div>
+    <div class="addrow" id="habAdd" hidden><input id="habIn" placeholder="New habit" maxlength="40"><button id="habBtn">Add</button></div>
+  </section>
+
+  <section class="card">
+    <div class="sh"><h2>Note</h2><small>Optional, one line is enough</small></div>
+    <textarea id="note" maxlength="1000" placeholder="Anything worth remembering about today"></textarea>
+  </section>
+</main>
+
+<style>
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal .h{font-size:12px;color:var(--mute);text-align:center}
+.cell{aspect-ratio:1;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--mute);position:relative;padding:0}
+.cell.f{color:#fff;border:0;font-weight:600}
+.cell.ok::after{content:"";position:absolute;bottom:5px;width:5px;height:5px;border-radius:50%;background:currentColor}
+.cell.today{outline:2px solid var(--ink);outline-offset:1px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:12px;color:var(--mute);font-weight:500;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:10px 4px;border-bottom:1px solid var(--line)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cmp{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr);gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.cmp:first-of-type{border-top:0}
+.cmp .nm{grid-row:span 2;font-weight:600;font-size:15px}
+.bar{display:flex;height:16px;border-radius:5px;overflow:hidden;background:var(--line)}
+.bar i{display:block;height:100%}
+.bl{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mute)}
+.bl b{width:52px;font-weight:500;flex:none}
+.bl .bar{flex:1}
+.bl em{font-style:normal;width:40px;text-align:right;flex:none}
+.top5{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<main id="viewReview" hidden>
+  <section class="card">
+    <div class="sh"><h2>Last 5 weeks</h2><small>Colour = first feeling · dot = all habits done</small></div>
+    <div class="cal" id="cal"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+  <section class="card">
+    <div class="sh"><h2>Habits</h2><small>Out of days logged</small></div>
+    <div id="habStats"></div>
+  </section>
+  <section class="card">
+    <div class="sh"><h2>Most felt, last 30 days</h2></div>
+    <div class="top5" id="top5"></div>
+  </section>
+  <section class="card">
+    <div class="sh"><h2>What goes with what</h2><small>Feelings on days with vs without</small></div>
+    <div id="cmp"></div>
+  </section>
+  <section class="card">
+    <div class="sh"><h2>Export</h2></div>
+    <p class="empty" style="margin-top:0">Copies every entry as CSV, ready to paste into a sheet.</p>
+    <button class="btn" id="csvBtn">Copy CSV</button> <span class="status" id="csvMsg"></span>
+  </section>
+</main>
+</div>
+
+<script>
+{
+const W={Happy:{Playful:["Cheeky","Silly"],Content:["Free","Joyful"],Interested:["Curious","Inquisitive"],Proud:["Successful","Confident"],Accepted:["Respected","Valued"],Powerful:["Courageous","Creative"],Peaceful:["Loving","Thankful"],Trusting:["Sensitive","Intimate"],Optimistic:["Hopeful","Inspired"]},
+Surprised:{Startled:["Shocked","Dismayed"],Confused:["Disillusioned","Perplexed"],Amazed:["Astonished","Awe"],Excited:["Eager","Energetic"]},
+Bad:{Bored:["Indifferent","Apathetic"],Busy:["Pressured","Rushed"],Stressed:["Overwhelmed","Out of control"],Tired:["Sleepy","Unfocused"]},
+Fearful:{Scared:["Helpless","Frightened"],Anxious:["Overwhelmed","Worried"],Insecure:["Inadequate","Inferior"],Weak:["Worthless","Insignificant"],Rejected:["Excluded","Persecuted"],Threatened:["Nervous","Exposed"]},
+Angry:{"Let down":["Betrayed","Resentful"],Humiliated:["Disrespected","Ridiculed"],Bitter:["Indignant","Violated"],Mad:["Furious","Jealous"],Aggressive:["Provoked","Hostile"],Frustrated:["Infuriated","Annoyed"],Distant:["Withdrawn","Numb"],Critical:["Sceptical","Dismissive"]},
+Disgusted:{Disapproving:["Judgmental","Embarrassed"],Disappointed:["Appalled","Revolted"],Awful:["Nauseated","Detestable"],Repelled:["Horrified","Hesitant"]},
+Sad:{Lonely:["Isolated","Abandoned"],Vulnerable:["Victimised","Fragile"],Despair:["Grief","Powerless"],Guilty:["Ashamed","Remorseful"],Depressed:["Inferior","Empty"],Hurt:["Embarrassed","Disappointed"]}};
+const CORES=Object.keys(W);
+const COL={};CORES.forEach(c=>COL[c]=getComputedStyle(document.documentElement).getPropertyValue('--'+c).trim());
+const WHY=["Tired","Forgot","No time","Skipped on purpose"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+const TODAY=ds(new Date());
+
+let cfg={habits:[],activities:[]},log={},day=TODAY,cur=null,selCore=null,selSec=null,edit={act:false,hab:false};
+const blank=()=>({feelings:[],intensity:0,activities:[],habits:{},why:{},note:''});
+const status=t=>{$('status').textContent=t};
+
+/* ---------- wheel ---------- */
+const C=160;
+const pt=(r,a)=>[C+r*Math.sin(a),C-r*Math.cos(a)];
+function wedge(r0,r1,a0,a1){const[x0,y0]=pt(r1,a0),[x1,y1]=pt(r1,a1),[x2,y2]=pt(r0,a1),[x3,y3]=pt(r0,a0),L=a1-a0>Math.PI?1:0;
+ return `M${x0} ${y0}A${r1} ${r1} 0 ${L} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${L} 0 ${x3} ${y3}Z`}
+function drawWheel(){
+ let h='';const n=CORES.length,st=2*Math.PI/n;
+ CORES.forEach((c,i)=>{const a0=i*st,a1=a0+st,[tx,ty]=pt(78,a0+st/2),dim=selCore&&selCore!==c;
+  h+=`<path d="${wedge(50,106,a0,a1)}" fill="${COL[c]}" opacity="${dim?.35:1}" data-core="${c}"><title>${c}</title></path><text x="${tx}" y="${ty}">${c}</text>`});
+ if(selCore){const secs=Object.keys(W[selCore]),m=secs.length,s2=2*Math.PI/m;
+  secs.forEach((s,i)=>{const a0=i*s2,a1=a0+s2,[tx,ty]=pt(133,a0+s2/2),dim=selSec&&selSec!==s;
+   h+=`<path d="${wedge(110,158,a0,a1)}" fill="${COL[selCore]}" opacity="${dim?.4:.82}" data-sec="${esc(s)}"><title>${esc(s)}</title></path><text x="${tx}" y="${ty}">${esc(s)}</text>`});
+ }else{h+=`<circle cx="${C}" cy="${C}" r="134" fill="none" stroke="var(--line)" stroke-width="44" stroke-dasharray="3 6"/>`}
+ h+=`<circle cx="${C}" cy="${C}" r="46" fill="var(--card)"/>`;
+ h+=`<text class="ctr" x="${C}" y="${C-(selCore?6:0)}">${esc(selSec||selCore||'Start')}</text>`;
+ if(selCore)h+=`<text class="ctr2" x="${C}" y="${C+12}">${selSec?esc(selCore):'pick deeper'}</text>`;
+ $('wheel').innerHTML=h;
+ const chips=[];
+ if(!selCore){$('addLbl').textContent='Pick a core feeling'}
+ else if(!selSec){$('addLbl').textContent='Add it as is, or pick on the outer ring';chips.push([selCore,selCore])}
+ else{$('addLbl').textContent='Add the closest word';chips.push([selSec,selCore+' > '+selSec]);W[selCore][selSec].forEach(t=>chips.push([t,selCore+' > '+selSec+' > '+t]))}
+ $('addChips').innerHTML=chips.map(([l,p])=>`<button class="chip fp" style="background:${COL[selCore]}" data-addf="${esc(p)}">+ ${esc(l)}</button>`).join('');
+}
+$('wheel').addEventListener('click',e=>{const p=e.target.closest('path');if(!p)return;
+ if(p.dataset.core){selCore=selCore===p.dataset.core?null:p.dataset.core;selSec=null}
+ else if(p.dataset.sec){selSec=selSec===p.dataset.sec?null:p.dataset.sec}
+ drawWheel()});
+$('addChips').addEventListener('click',e=>{const b=e.target.closest('[data-addf]');if(!b)return;const p=b.dataset.addf;
+ if(!cur.feelings.some(f=>f.path===p)){cur.feelings.push({core:p.split(' > ')[0],path:p});changed()}
+ selCore=null;selSec=null;drawWheel();renderPicked()});
+
+/* ---------- today render ---------- */
+function renderPicked(){
+ $('picked').innerHTML=cur.feelings.length?cur.feelings.map((f,i)=>`<button class="chip fp" style="background:${COL[f.core]||'#888'}" data-rmf="${i}" aria-label="Remove ${esc(f.path)}">${esc(f.path.split(' > ').pop())} <span class="x">×</span></button>`).join(''):'<span class="empty">None yet</span>';
+ let h='<span>Intensity</span>';for(let i=1;i<=5;i++)h+=`<button aria-pressed="${cur.intensity===i}" data-int="${i}">${i}</button>`;
+ $('intens').innerHTML=h;
+}
+$('picked').addEventListener('click',e=>{const b=e.target.closest('[data-rmf]');if(!b)return;cur.feelings.splice(+b.dataset.rmf,1);renderPicked();changed()});
+$('intens').addEventListener('click',e=>{const b=e.target.closest('[data-int]');if(!b)return;const v=+b.dataset.int;cur.intensity=cur.intensity===v?0:v;renderPicked();changed()});
+
+function renderActs(){
+ const list=[...cfg.activities];cur.activities.forEach(a=>{if(!list.includes(a))list.push(a)});
+ $('acts').innerHTML=list.length?list.map(a=>edit.act&&cfg.activities.includes(a)?`<button class="chip" data-rma="${esc(a)}">${esc(a)} <span class="x">×</span></button>`
+  :`<button class="chip" aria-pressed="${cur.activities.includes(a)}" data-act="${esc(a)}">${esc(a)}</button>`).join(''):'<span class="empty">No activities yet. Tap Edit list to add some.</span>';
+ $('actAdd').hidden=!edit.act;
+}
+$('acts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.rma!=null){cfg.activities=cfg.activities.filter(a=>a!==b.dataset.rma);saveCfg();renderActs();return}
+ const a=b.dataset.act,i=cur.activities.indexOf(a);i<0?cur.activities.push(a):cur.activities.splice(i,1);renderActs();changed()});
+
+function renderHabs(){
+ $('habs').innerHTML=cfg.habits.length?cfg.habits.map(h=>{const on=!!cur.habits[h.id];
+  return `<div class="hab"><label><input type="checkbox" data-hab="${esc(h.id)}" ${on?'checked':''} ${edit.hab?'disabled':''}>${esc(h.name)}</label>
+  ${edit.hab?`<button class="link" data-rmh="${esc(h.id)}">Remove</button>`:''}
+  ${!edit.hab&&!on?`<div class="why"><span class="status" style="align-self:center">If missed:</span>${WHY.map(w=>`<button class="chip" aria-pressed="${cur.why[h.id]===w}" data-why="${esc(h.id)}" data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div>`:''}</div>`}).join('')
+  :'<p class="empty">No habits yet. Tap Edit list to add the ones you are building.</p>';
+ $('habAdd').hidden=!edit.hab;
+}
+$('habs').addEventListener('change',e=>{const id=e.target.dataset.hab;if(!id)return;cur.habits[id]=e.target.checked;if(e.target.checked)delete cur.why[id];renderHabs();changed()});
+$('habs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.rmh){cfg.habits=cfg.habits.filter(h=>h.id!==b.dataset.rmh);saveCfg();renderHabs();return}
+ if(b.dataset.why){const id=b.dataset.why;cur.why[id]=cur.why[id]===b.dataset.w?undefined:b.dataset.w;if(!cur.why[id])delete cur.why[id];renderHabs();changed()}});
+document.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.edit;edit[k]=!edit[k];b.textContent=edit[k]?'Done':'Edit list';k==='act'?renderActs():renderHabs()}));
+function addAct(){const v=$('actIn').value.trim();if(!v||cfg.activities.includes(v))return;cfg.activities.push(v);$('actIn').value='';saveCfg();renderActs()}
+function addHab(){const v=$('habIn').value.trim();if(!v)return;cfg.habits.push({id:'h'+Date.now().toString(36),name:v});$('habIn').value='';saveCfg();renderHabs()}
+$('actBtn').onclick=addAct;$('habBtn').onclick=addHab;
+$('actIn').onkeydown=e=>{if(e.key==='Enter')addAct()};$('habIn').onkeydown=e=>{if(e.key==='Enter')addHab()};
+
+let noteT;$('note').addEventListener('input',()=>{cur.note=$('note').value;clearTimeout(noteT);noteT=setTimeout(changed,700)});
+
+function fmtDay(s){const d=pd(s);const t=d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});return s===TODAY?'Today, '+t:s===addD(TODAY,-1)?'Yesterday, '+t:t}
+function loadDay(){
+ const src=log[day];cur=src?JSON.parse(JSON.stringify(src)):blank();
+ cur.feelings??=[];cur.activities??=[];cur.habits??={};cur.why??={};cur.note??='';cur.intensity??=0;
+ $('dayLabel').textContent=fmtDay(day);$('next').disabled=day>=TODAY;
+ if(document.activeElement!==$('note'))$('note').value=cur.note;
+ renderPicked();renderActs();renderHabs();
+}
+$('prev').onclick=()=>{flush();day=addD(day,-1);selCore=selSec=null;drawWheel();loadDay()};
+$('next').onclick=()=>{if(day>=TODAY)return;flush();day=addD(day,1);selCore=selSec=null;drawWheel();loadDay()};
+
+/* ---------- GitHub storage ---------- */
+const GH={o:'',r:'daily-log-data',t:''};
+try{Object.assign(GH,JSON.parse(localStorage.getItem('dl.gh')||'{}'))}catch{}
+const ready=()=>GH.o&&GH.r&&GH.t;
+const shas={};
+const b64e=s=>{let x='';new TextEncoder().encode(s).forEach(c=>x+=String.fromCharCode(c));return btoa(x)};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+function api(path,opt={}){return fetch(`https://api.github.com/repos/${encodeURIComponent(GH.o)}/${encodeURIComponent(GH.r)}/contents/${path}`,{cache:'no-store',...opt,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+GH.t,'X-GitHub-Api-Version':'2022-11-28'}})}
+async function readJSON(path){const r=await api(path);if(r.status===404){delete shas[path];return null}
+ if(!r.ok)throw new Error('GitHub '+r.status);const j=await r.json();shas[path]=j.sha;return JSON.parse(b64d(j.content))}
+async function writeJSON(path,obj,msg){const body={message:msg,content:b64e(JSON.stringify(obj,null,1))};if(shas[path])body.sha=shas[path];
+ const r=await api(path,{method:'PUT',body:JSON.stringify(body),keepalive:true});
+ if(r.status===409||r.status===422){const e=new Error('conflict');e.conflict=true;throw e}
+ if(!r.ok)throw new Error('GitHub '+r.status);shas[path]=(await r.json()).content.sha}
+
+/* ---------- saving: one write at a time per file ---------- */
+let dirty=false,saveT;
+function changed(){dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,1500);status('Unsaved…')}
+function flush(){clearTimeout(saveT);if(!dirty)return;dirty=false;log[day]={...JSON.parse(JSON.stringify(cur)),date:day,updatedAt:new Date().toISOString()};queue('log/'+day.slice(0,7)+'.json',day)}
+const qs={};
+const monthOf=m=>{const o={};Object.keys(log).filter(d=>d.startsWith(m)).sort().forEach(d=>o[d]=log[d]);return o};
+async function writeOnce(path,d){
+ if(path==='config.json')return writeJSON(path,{habits:cfg.habits,activities:cfg.activities},'Update lists');
+ return writeJSON(path,monthOf(d.slice(0,7)),'Log '+d)}
+async function queue(path,d){
+ if(!ready()){status('Not connected: set up GitHub to save');return}
+ if(qs[path]){qs[path].next=d;return}
+ qs[path]={next:null};let x=d;
+ while(x){status('Saving…');
+  try{await writeOnce(path,x)}
+  catch(e){if(e.conflict){try{const remote=await readJSON(path)||{};
+     if(path!=='config.json'){const mine=log[x];Object.assign(log,remote);if(mine)log[x]=mine}
+     await writeOnce(path,x)}catch(e2){status('Could not save: '+e2.message);x=null;break}}
+   else{status('Could not save: '+e.message+'. Check your token.');x=null;break}}
+  x=qs[path].next;qs[path].next=null}
+ delete qs[path];if(!Object.keys(qs).length&&!dirty)status('Saved to '+GH.o+'/'+GH.r);
+}
+function saveCfg(){queue('config.json','cfg')}
+
+/* ---------- review ---------- */
+function domCore(e){return e&&e.feelings&&e.feelings[0]?e.feelings[0].core:null}
+function renderReview(){
+ const start=addD(TODAY,-34);let h=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="h">${x}</div>`).join('');
+ const off=(pd(start).getDay()+6)%7;for(let i=0;i<off;i++)h+='<div></div>';
+ for(let i=0;i<35;i++){const s=addD(start,i),e=log[s],c=domCore(e),all=e&&cfg.habits.length&&cfg.habits.every(x=>e.habits&&e.habits[x.id]);
+  h+=`<button class="cell${c?' f':''}${all?' ok':''}${s===TODAY?' today':''}" style="${c?'background:'+COL[c]:''}" data-go="${s}" title="${s}${c?' · '+esc(e.feelings.map(f=>f.path.split(' > ').pop()).join(', ')):''}">${pd(s).getDate()}</button>`}
+ $('cal').innerHTML=h;
+ $('legend').innerHTML=CORES.map(c=>`<span><i style="background:${COL[c]}"></i>${c}</span>`).join('');
+ const days=Object.keys(log).sort();
+ // habits
+ const win=n=>days.filter(d=>d>addD(TODAY,-n)&&d<=TODAY);
+ const w7=win(7),w30=win(30);
+ $('habStats').innerHTML=cfg.habits.length?`<table><thead><tr><th>Habit</th><th class="n">7 days</th><th class="n">30 days</th><th class="n">Streak</th></tr></thead><tbody>${cfg.habits.map(x=>{
+  const c7=w7.filter(d=>log[d].habits?.[x.id]).length,c30=w30.filter(d=>log[d].habits?.[x.id]).length;
+  let s=TODAY,k=0;if(!log[s]?.habits?.[x.id])s=addD(s,-1);while(log[s]?.habits?.[x.id]){k++;s=addD(s,-1)}
+  const why={};w30.forEach(d=>{const r=log[d].why?.[x.id];if(r)why[r]=(why[r]||0)+1});const top=Object.entries(why).sort((a,b)=>b[1]-a[1])[0];
+  return `<tr><td>${esc(x.name)}${top?`<div class="status">Most missed because: ${esc(top[0])}</div>`:''}</td><td class="n">${c7}/${w7.length}</td><td class="n">${w30.length?Math.round(c30/w30.length*100):0}%</td><td class="n">${k} d</td></tr>`}).join('')}</tbody></table>`:'<p class="empty">Add habits on Today to see streaks here.</p>';
+ // top feelings
+ const cnt={};w30.forEach(d=>(log[d].feelings||[]).forEach(f=>{const k=f.path;cnt[k]=(cnt[k]||0)+1}));
+ const t5=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ $('top5').innerHTML=t5.length?t5.map(([p,n])=>`<span class="chip fp" style="background:${COL[p.split(' > ')[0]]||'#888'}">${esc(p.split(' > ').pop())} · ${n}</span>`).join(''):'<span class="empty">Nothing logged in the last 30 days yet.</span>';
+ // comparison
+ const dist=ds_=>{const m={};let t=0;ds_.forEach(d=>(log[d].feelings||[]).forEach(f=>{m[f.core]=(m[f.core]||0)+1;t++}));return{m,t,n:ds_.length}};
+ const bar=r=>r.t?CORES.filter(c=>r.m[c]).map(c=>`<i style="width:${r.m[c]/r.t*100}%;background:${COL[c]}" title="${c} ${Math.round(r.m[c]/r.t*100)}%"></i>`).join(''):'';
+ const rows=[...cfg.habits.map(x=>[x.name,d=>!!log[d].habits?.[x.id]]),...cfg.activities.map(a=>[a,d=>(log[d].activities||[]).includes(a)])];
+ const out=rows.map(([nm,f])=>{const w=dist(days.filter(f)),wo=dist(days.filter(d=>!f(d)));if(!w.n||!wo.n)return'';
+  return `<div class="cmp"><div class="nm">${esc(nm)}</div><div class="bl"><b>With</b><div class="bar">${bar(w)}</div><em>${w.n} d</em></div><div class="bl"><b>Without</b><div class="bar">${bar(wo)}</div><em>${wo.n} d</em></div></div>`}).join('');
+ $('cmp').innerHTML=out||'<p class="empty">Shows up once you have days both with and without an activity or habit. A couple of weeks of logging makes it useful.</p>';
+}
+$('cal').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;flush();day=b.dataset.go;show('today');loadDay()});
+$('csvBtn').addEventListener('click',async()=>{
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const head=['date','feelings','intensity','activities',...cfg.habits.map(h=>h.name),'note'];
+ const lines=[head.map(q).join(',')];Object.keys(log).sort().forEach(d=>{const e=log[d];
+  lines.push([d,(e.feelings||[]).map(f=>f.path).join('; '),e.intensity||'',(e.activities||[]).join('; '),...cfg.habits.map(h=>e.habits?.[h.id]?'yes':(e.why?.[h.id]||'no')),e.note||''].map(q).join(','))});
+ try{await navigator.clipboard.writeText(lines.join('\n'));$('csvMsg').textContent='Copied '+(lines.length-1)+' days'}catch{$('csvMsg').textContent='Copy was blocked by the browser'}});
+
+/* ---------- tabs ---------- */
+function show(v){const r=v==='review';$('viewToday').hidden=r;$('viewReview').hidden=!r;$('tabToday').setAttribute('aria-selected',!r);$('tabReview').setAttribute('aria-selected',r);if(r){flush();renderReview()}}
+$('tabToday').onclick=()=>show('today');$('tabReview').onclick=()=>show('review');
+
+/* ---------- setup ---------- */
+function showSetup(on){$('setup').hidden=!on;$('ghO').value=GH.o;$('ghR').value=GH.r;$('ghT').value=GH.t}
+$('setBtn').onclick=()=>showSetup($('setup').hidden);
+$('ghSave').onclick=async()=>{GH.o=$('ghO').value.trim();GH.r=$('ghR').value.trim()||'daily-log-data';GH.t=$('ghT').value.trim();
+ if(!ready()){$('ghMsg').textContent='Fill in all three fields.';return}
+ $('ghMsg').textContent='Checking…';
+ try{const r=await fetch(`https://api.github.com/repos/${encodeURIComponent(GH.o)}/${encodeURIComponent(GH.r)}`,{cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+GH.t}});
+  if(!r.ok){$('ghMsg').textContent=r.status===404?'Repo not found, or the token has no access to it.':r.status===401?'Token rejected.':'GitHub said '+r.status;return}
+  const j=await r.json();if(!j.permissions||!j.permissions.push){$('ghMsg').textContent='Token can read but not write. Give it Contents: Read and write.';return}
+  try{localStorage.setItem('dl.gh',JSON.stringify(GH))}catch{}
+  $('ghMsg').textContent='Connected.';showSetup(false);boot()}catch(e){$('ghMsg').textContent='Network error: '+e.message}};
+$('ghOut').onclick=()=>{try{localStorage.removeItem('dl.gh')}catch{}GH.t='';showSetup(true);status('Disconnected on this device')};
+
+/* ---------- boot ---------- */
+async function boot(){
+ if(!ready()){status('Set up GitHub storage to start saving.');showSetup(true);return}
+ status('Loading from GitHub…');
+ try{
+  const c=await readJSON('config.json');
+  if(c){cfg={habits:Array.isArray(c.habits)?c.habits.filter(h=>h&&h.id&&h.name).map(h=>({id:String(h.id),name:String(h.name)})):[],activities:Array.isArray(c.activities)?c.activities.map(String):[]}}
+  else{cfg={habits:[{id:'h_read',name:'Read 20 minutes'},{id:'h_move',name:'Exercise or walk'},{id:'h_phone',name:'No phone after 11pm'}],activities:['Gym','Walk','Reading','Family','Friends','Cooking','Gaming','Movies / series','Side project','Chores','Rest']};await writeJSON('config.json',cfg,'Starter lists')}
+  const r=await api('log');let files=[];
+  if(r.ok)files=(await r.json()).filter(f=>/^\d{4}-\d{2}\.json$/.test(f.name));else if(r.status!==404)throw new Error('GitHub '+r.status);
+  const parts=await Promise.all(files.map(f=>readJSON('log/'+f.name)));
+  const n={};parts.forEach(p=>{if(p&&typeof p==='object')for(const k in p)if(/^\d{4}-\d{2}-\d{2}$/.test(k))n[k]=p[k]});log=n;
+  status('Synced with '+GH.o+'/'+GH.r);if(!dirty)loadDay();else{renderActs();renderHabs()}if(!$('viewReview').hidden)renderReview();
+ }catch(e){status('Could not load: '+e.message+'. Open Settings to check the token.')}
+}
+drawWheel();loadDay();boot();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+}
+</script>
+</body>
+</html>
