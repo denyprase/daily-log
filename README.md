@@ -44,7 +44,7 @@ config.json          { "habits": [{ "id", "name" }], "activities": [ ... ] }
 log/2026-12.json     { "2026-12-04": { feelings, intensity, activities, habits, why, note, updatedAt }, ... }
 ```
 
-One file per month, so a year is 12 files. Each save is a commit (debounced 1.5 s), so you also get full history for free.
+One file per month, so a year is 12 files. Each save is a commit (after 10 s without changes, or when you leave the page), so you also get full history for free.
 
 ## Notes
 

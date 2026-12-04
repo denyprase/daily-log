@@ -88,10 +88,12 @@ section.card{background:var(--card);border:1px solid var(--line);border-radius:1
 .pick{margin-top:12px;min-height:44px}
 .pick .lbl{font-size:13px;color:var(--mute);margin-bottom:6px}
 .fp{color:#fff;border:0}
-.intens{display:flex;gap:6px;align-items:center;margin-top:12px;flex-wrap:wrap}
-.intens span{font-size:13px;color:var(--mute);margin-right:4px}
-.intens button{width:44px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
-.intens button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.fchip{display:inline-flex;align-items:stretch;border-radius:999px;overflow:hidden;color:#fff;min-height:44px}
+.fchip button{border:0;background:none;color:inherit;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.fchip button.rm{padding:6px 14px 6px 8px;opacity:.75;font-size:16px}
+.dots{letter-spacing:1px;font-size:11px}
+.hint{font-size:13px;color:var(--mute);margin-top:8px}
+.cell.light{color:var(--ink)}
 .hab{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .hab:first-child{border-top:0}
 .hab label{display:flex;align-items:center;gap:12px;flex:1;min-height:44px;font-size:17px;cursor:pointer}
@@ -117,7 +119,7 @@ textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:1
     <div class="wheelbox"><svg id="wheel" viewBox="0 0 320 320" role="img" aria-label="Feelings wheel"></svg></div>
     <div class="pick"><div class="lbl" id="addLbl">Pick a core feeling</div><div class="chips" id="addChips"></div></div>
     <div class="pick"><div class="lbl">Today's feelings</div><div class="chips" id="picked"></div></div>
-    <div class="intens" id="intens"><span>Intensity</span></div>
+    <div class="hint" id="intHint" hidden>Tap a feeling to set how strong it was (1–5). × removes it.</div>
   </section>
 
   <section class="card">
@@ -164,7 +166,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </style>
 <main id="viewReview" hidden>
   <section class="card">
-    <div class="sh"><h2>Last 5 weeks</h2><small>Colour = first feeling · dot = all habits done</small></div>
+    <div class="sh"><h2>Last 5 weeks</h2><small>Colour = strongest feeling, deeper = more intense · dot = all habits done</small></div>
     <div class="cal" id="cal"></div>
     <div class="legend" id="legend"></div>
   </section>
@@ -173,11 +175,11 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
     <div id="habStats"></div>
   </section>
   <section class="card">
-    <div class="sh"><h2>Most felt, last 30 days</h2></div>
+    <div class="sh"><h2>Most felt, last 30 days</h2><small>Ranked by days × intensity</small></div>
     <div class="top5" id="top5"></div>
   </section>
   <section class="card">
-    <div class="sh"><h2>What goes with what</h2><small>Feelings on days with vs without</small></div>
+    <div class="sh"><h2>What goes with what</h2><small>Feelings on days with vs without, weighted by intensity</small></div>
     <div id="cmp"></div>
   </section>
   <section class="card">
@@ -209,7 +211,8 @@ const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
 const TODAY=ds(new Date());
 
 let cfg={habits:[],activities:[]},log={},day=TODAY,cur=null,selCore=null,selSec=null,edit={act:false,hab:false};
-const blank=()=>({feelings:[],intensity:0,activities:[],habits:{},why:{},note:''});
+const blank=()=>({feelings:[],activities:[],habits:{},why:{},note:''});
+const lvl=(f,e)=>Math.min(5,Math.max(1,+f.intensity||+(e&&e.intensity)||3));
 const status=t=>{$('status').textContent=t};
 
 /* ---------- wheel ---------- */
@@ -235,7 +238,7 @@ function drawWheel(){
  else{$('addLbl').textContent='Added '+selSec+'. Want a more precise word?';W[selCore][selSec].forEach(t=>chips.push([t,selCore+' > '+selSec+' > '+t]))}
  $('addChips').innerHTML=chips.map(([l,p])=>`<button class="chip fp" style="background:${COL[selCore]}" data-addf="${esc(p)}">${selSec?'':'+ '}${esc(l)}</button>`).join('');
 }
-function addFeeling(p){if(!cur.feelings.some(f=>f.path===p)){cur.feelings.push({core:p.split(' > ')[0],path:p});changed()}renderPicked()}
+function addFeeling(p){if(!cur.feelings.some(f=>f.path===p)){cur.feelings.push({core:p.split(' > ')[0],path:p,intensity:3});changed()}renderPicked()}
 $('wheel').addEventListener('click',e=>{const p=e.target.closest('path');if(!p)return;
  if(p.dataset.core){selCore=selCore===p.dataset.core?null:p.dataset.core;selSec=null}
  else if(p.dataset.sec){const s=p.dataset.sec,path=selCore+' > '+s;
@@ -243,18 +246,20 @@ $('wheel').addEventListener('click',e=>{const p=e.target.closest('path');if(!p)r
  drawWheel()});
 $('addChips').addEventListener('click',e=>{const b=e.target.closest('[data-addf]');if(!b)return;const p=b.dataset.addf;
  if(selSec){const base=selCore+' > '+selSec,i=cur.feelings.findIndex(f=>f.path===base);
-  if(i>=0&&p!==base){cur.feelings[i]={core:selCore,path:p};changed();renderPicked()}else addFeeling(p)}
+  if(i>=0&&p!==base){cur.feelings[i]={core:selCore,path:p,intensity:cur.feelings[i].intensity||3};changed();renderPicked()}else addFeeling(p)}
  else addFeeling(p);
  selCore=null;selSec=null;drawWheel()});
 
 /* ---------- today render ---------- */
+const dots=n=>'●'.repeat(n)+'○'.repeat(5-n);
 function renderPicked(){
- $('picked').innerHTML=cur.feelings.length?cur.feelings.map((f,i)=>`<button class="chip fp" style="background:${COL[f.core]||'#888'}" data-rmf="${i}" aria-label="Remove ${esc(f.path)}">${esc(f.path.split(' > ').pop())} <span class="x">×</span></button>`).join(''):'<span class="empty">None yet</span>';
- let h='<span>Intensity</span>';for(let i=1;i<=5;i++)h+=`<button aria-pressed="${cur.intensity===i}" data-int="${i}">${i}</button>`;
- $('intens').innerHTML=h;
+ $('picked').innerHTML=cur.feelings.length?cur.feelings.map((f,i)=>`<span class="fchip" style="background:${COL[f.core]||'#888'}"><button data-cyc="${i}" aria-label="${esc(f.path)}, intensity ${f.intensity}. Tap to change">${esc(f.path.split(' > ').pop())} <span class="dots">${dots(f.intensity)}</span></button><button class="rm" data-rmf="${i}" aria-label="Remove ${esc(f.path)}">×</button></span>`).join(''):'<span class="empty">None yet</span>';
+ $('intHint').hidden=!cur.feelings.length;
 }
-$('picked').addEventListener('click',e=>{const b=e.target.closest('[data-rmf]');if(!b)return;cur.feelings.splice(+b.dataset.rmf,1);renderPicked();changed()});
-$('intens').addEventListener('click',e=>{const b=e.target.closest('[data-int]');if(!b)return;const v=+b.dataset.int;cur.intensity=cur.intensity===v?0:v;renderPicked();changed()});
+$('picked').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.rmf!=null){cur.feelings.splice(+b.dataset.rmf,1)}
+ else if(b.dataset.cyc!=null){const f=cur.feelings[+b.dataset.cyc];f.intensity=f.intensity>=5?1:f.intensity+1}
+ renderPicked();changed()});
 
 function renderActs(){
  const list=[...cfg.activities];cur.activities.forEach(a=>{if(!list.includes(a))list.push(a)});
@@ -289,7 +294,7 @@ let noteT;$('note').addEventListener('input',()=>{cur.note=$('note').value;clear
 function fmtDay(s){const d=pd(s);const t=d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});return s===TODAY?'Today, '+t:s===addD(TODAY,-1)?'Yesterday, '+t:t}
 function loadDay(){
  const src=log[day];cur=src?JSON.parse(JSON.stringify(src)):blank();
- cur.feelings??=[];cur.activities??=[];cur.habits??={};cur.why??={};cur.note??='';cur.intensity??=0;
+ cur.feelings??=[];cur.activities??=[];cur.habits??={};cur.why??={};cur.note??='';cur.feelings.forEach(f=>{f.intensity=lvl(f,cur)});delete cur.intensity;
  $('dayLabel').textContent=fmtDay(day);$('next').disabled=day>=TODAY;
  if(document.activeElement!==$('note'))$('note').value=cur.note;
  renderPicked();renderActs();renderHabs();
@@ -314,7 +319,7 @@ async function writeJSON(path,obj,msg){const body={message:msg,content:b64e(JSON
 
 /* ---------- saving: one write at a time per file ---------- */
 let dirty=false,saveT;
-function changed(){dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,1500);status('Unsaved…')}
+function changed(){dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,10000);status('Unsaved changes, saving shortly…')}
 function flush(){clearTimeout(saveT);if(!dirty)return;dirty=false;log[day]={...JSON.parse(JSON.stringify(cur)),date:day,updatedAt:new Date().toISOString()};queue('log/'+day.slice(0,7)+'.json',day)}
 const qs={};
 const monthOf=m=>{const o={};Object.keys(log).filter(d=>d.startsWith(m)).sort().forEach(d=>o[d]=log[d]);return o};
@@ -337,12 +342,13 @@ async function queue(path,d){
 function saveCfg(){queue('config.json','cfg')}
 
 /* ---------- review ---------- */
-function domCore(e){return e&&e.feelings&&e.feelings[0]?e.feelings[0].core:null}
+function strongest(e){let best=null;(e&&e.feelings||[]).forEach(f=>{if(!best||lvl(f,e)>lvl(best,e))best=f});return best}
+const shade=(c,n)=>`color-mix(in srgb, ${COL[c]} ${[0,40,55,70,85,100][n]}%, var(--bg))`;
 function renderReview(){
  const start=addD(TODAY,-34);let h=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="h">${x}</div>`).join('');
  const off=(pd(start).getDay()+6)%7;for(let i=0;i<off;i++)h+='<div></div>';
- for(let i=0;i<35;i++){const s=addD(start,i),e=log[s],c=domCore(e),all=e&&cfg.habits.length&&cfg.habits.every(x=>e.habits&&e.habits[x.id]);
-  h+=`<button class="cell${c?' f':''}${all?' ok':''}${s===TODAY?' today':''}" style="${c?'background:'+COL[c]:''}" data-go="${s}" title="${s}${c?' · '+esc(e.feelings.map(f=>f.path.split(' > ').pop()).join(', ')):''}">${pd(s).getDate()}</button>`}
+ for(let i=0;i<35;i++){const s=addD(start,i),e=log[s],sf=strongest(e),c=sf&&sf.core,n=sf?lvl(sf,e):0,all=e&&cfg.habits.length&&cfg.habits.every(x=>e.habits&&e.habits[x.id]);
+  h+=`<button class="cell${c?' f':''}${c&&n<3?' light':''}${all?' ok':''}${s===TODAY?' today':''}" style="${c?'background:'+shade(c,n):''}" data-go="${s}" title="${s}${c?' · '+esc(e.feelings.map(f=>f.path.split(' > ').pop()+' '+lvl(f,e)).join(', ')):''}">${pd(s).getDate()}</button>`}
  $('cal').innerHTML=h;
  $('legend').innerHTML=CORES.map(c=>`<span><i style="background:${COL[c]}"></i>${c}</span>`).join('');
  const days=Object.keys(log).sort();
@@ -355,11 +361,11 @@ function renderReview(){
   const why={};w30.forEach(d=>{const r=log[d].why?.[x.id];if(r)why[r]=(why[r]||0)+1});const top=Object.entries(why).sort((a,b)=>b[1]-a[1])[0];
   return `<tr><td>${esc(x.name)}${top?`<div class="status">Most missed because: ${esc(top[0])}</div>`:''}</td><td class="n">${c7}/${w7.length}</td><td class="n">${w30.length?Math.round(c30/w30.length*100):0}%</td><td class="n">${k} d</td></tr>`}).join('')}</tbody></table>`:'<p class="empty">Add habits on Today to see streaks here.</p>';
  // top feelings
- const cnt={};w30.forEach(d=>(log[d].feelings||[]).forEach(f=>{const k=f.path;cnt[k]=(cnt[k]||0)+1}));
- const t5=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,6);
- $('top5').innerHTML=t5.length?t5.map(([p,n])=>`<span class="chip fp" style="background:${COL[p.split(' > ')[0]]||'#888'}">${esc(p.split(' > ').pop())} · ${n}</span>`).join(''):'<span class="empty">Nothing logged in the last 30 days yet.</span>';
+ const cnt={};w30.forEach(d=>(log[d].feelings||[]).forEach(f=>{const k=f.path;(cnt[k]??={n:0,s:0}).n++;cnt[k].s+=lvl(f,log[d])}));
+ const t5=Object.entries(cnt).sort((a,b)=>b[1].s-a[1].s).slice(0,6);
+ $('top5').innerHTML=t5.length?t5.map(([p,n])=>`<span class="chip fp" style="background:${COL[p.split(' > ')[0]]||'#888'}">${esc(p.split(' > ').pop())} · ${n.n}d · avg ${(n.s/n.n).toFixed(1)}</span>`).join(''):'<span class="empty">Nothing logged in the last 30 days yet.</span>';
  // comparison
- const dist=ds_=>{const m={};let t=0;ds_.forEach(d=>(log[d].feelings||[]).forEach(f=>{m[f.core]=(m[f.core]||0)+1;t++}));return{m,t,n:ds_.length}};
+ const dist=ds_=>{const m={};let t=0;ds_.forEach(d=>(log[d].feelings||[]).forEach(f=>{const w=lvl(f,log[d]);m[f.core]=(m[f.core]||0)+w;t+=w}));return{m,t,n:ds_.length}};
  const bar=r=>r.t?CORES.filter(c=>r.m[c]).map(c=>`<i style="width:${r.m[c]/r.t*100}%;background:${COL[c]}" title="${c} ${Math.round(r.m[c]/r.t*100)}%"></i>`).join(''):'';
  const rows=[...cfg.habits.map(x=>[x.name,d=>!!log[d].habits?.[x.id]]),...cfg.activities.map(a=>[a,d=>(log[d].activities||[]).includes(a)])];
  const out=rows.map(([nm,f])=>{const w=dist(days.filter(f)),wo=dist(days.filter(d=>!f(d)));if(!w.n||!wo.n)return'';
@@ -369,9 +375,9 @@ function renderReview(){
 $('cal').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;flush();day=b.dataset.go;show('today');loadDay()});
 $('csvBtn').addEventListener('click',async()=>{
  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const head=['date','feelings','intensity','activities',...cfg.habits.map(h=>h.name),'note'];
+ const head=['date','feelings','activities',...cfg.habits.map(h=>h.name),'note'];
  const lines=[head.map(q).join(',')];Object.keys(log).sort().forEach(d=>{const e=log[d];
-  lines.push([d,(e.feelings||[]).map(f=>f.path).join('; '),e.intensity||'',(e.activities||[]).join('; '),...cfg.habits.map(h=>e.habits?.[h.id]?'yes':(e.why?.[h.id]||'no')),e.note||''].map(q).join(','))});
+  lines.push([d,(e.feelings||[]).map(f=>f.path+' ('+lvl(f,e)+')').join('; '),(e.activities||[]).join('; '),...cfg.habits.map(h=>e.habits?.[h.id]?'yes':(e.why?.[h.id]||'no')),e.note||''].map(q).join(','))});
  try{await navigator.clipboard.writeText(lines.join('\n'));$('csvMsg').textContent='Copied '+(lines.length-1)+' days'}catch{$('csvMsg').textContent='Copy was blocked by the browser'}});
 
 /* ---------- tabs ---------- */
@@ -408,6 +414,7 @@ async function boot(){
 }
 drawWheel();loadDay();boot();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+window.addEventListener('pagehide',flush);
 }
 </script>
 </body>
