@@ -93,6 +93,12 @@ section.card{background:var(--card);border:1px solid var(--line);border-radius:1
 .fchip button.rm{padding:6px 14px 6px 8px;opacity:.75;font-size:16px}
 .dots{letter-spacing:1px;font-size:11px}
 .hint{font-size:13px;color:var(--mute);margin-top:8px}
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.levels button{min-height:56px;border-radius:14px;border:2px solid var(--lc);font-weight:700;font-size:16px;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.levels button small{font-weight:500;font-size:12px;opacity:.8}
+.levels button.l3{color:#fff}
+.chip.on{outline:3px solid var(--ink);outline-offset:1px}
+.lv{font-weight:500;opacity:.85;font-size:13px}
 .cell.light{color:var(--ink)}
 .hab{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .hab:first-child{border-top:0}
@@ -115,11 +121,11 @@ textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:1
   </div>
 
   <section class="card">
-    <div class="sh"><h2>How did today feel?</h2><small>Colour, then outer ring</small></div>
+    <div class="sh"><h2>How did today feel?</h2><small>Colour → feeling → how strong</small></div>
     <div class="wheelbox"><svg id="wheel" viewBox="0 0 320 320" role="img" aria-label="Feelings wheel"></svg></div>
-    <div class="pick"><div class="lbl" id="addLbl">Pick a core feeling</div><div class="chips" id="addChips"></div></div>
+    <div class="pick"><div class="lbl" id="addLbl">Pick a core feeling</div><div class="chips" id="addChips"></div><div class="levels" id="levels" hidden></div></div>
     <div class="pick"><div class="lbl">Today's feelings</div><div class="chips" id="picked"></div></div>
-    <div class="hint" id="intHint" hidden>Tap a feeling to set how strong it was (1–5). × removes it.</div>
+    <div class="hint" id="intHint" hidden>Tap a feeling to change how strong it was. × removes it.</div>
   </section>
 
   <section class="card">
@@ -229,36 +235,41 @@ function drawWheel(){
    h+=`<path d="${wedge(110,158,a0,a1)}" fill="${COL[selCore]}" opacity="${dim?.4:.82}" data-sec="${esc(s)}"><title>${esc(s)}</title></path><text x="${tx}" y="${ty}">${esc(s)}</text>`});
  }else{h+=`<circle cx="${C}" cy="${C}" r="134" fill="none" stroke="var(--line)" stroke-width="44" stroke-dasharray="3 6"/>`}
  h+=`<circle cx="${C}" cy="${C}" r="46" fill="var(--card)"/>`;
- h+=`<text class="ctr" x="${C}" y="${C-(selCore?6:0)}">${esc(selSec||selCore||'Start')}</text>`;
- if(selCore)h+=`<text class="ctr2" x="${C}" y="${C+12}">${selSec?'added ✓':'tap outer ring'}</text>`;
+ h+=`<text class="ctr" x="${C}" y="${C-(selCore?6:0)}">${esc(selTer||selSec||selCore||'Start')}</text>`;
+ if(selCore)h+=`<text class="ctr2" x="${C}" y="${C+12}">how strong?</text>`;
  $('wheel').innerHTML=h;
- const chips=[];
- if(!selCore){$('addLbl').textContent='Tap a colour, then tap a feeling on the outer ring to add it'}
- else if(!selSec){$('addLbl').textContent='Tap the outer ring to add a feeling, or add just this one';chips.push([selCore,selCore])}
- else{$('addLbl').textContent='Added '+selSec+'. Want a more precise word?';W[selCore][selSec].forEach(t=>chips.push([t,selCore+' > '+selSec+' > '+t]))}
- $('addChips').innerHTML=chips.map(([l,p])=>`<button class="chip fp" style="background:${COL[selCore]}" data-addf="${esc(p)}">${selSec?'':'+ '}${esc(l)}</button>`).join('');
+ const col=selCore?COL[selCore]:'';
+ if(!selCore){$('addLbl').textContent='Tap a colour to start';$('addChips').innerHTML=''}
+ else if(!selSec){$('addLbl').textContent='Pick a feeling on the outer ring, or rate "'+selCore+'" as it is';$('addChips').innerHTML=''}
+ else{$('addLbl').textContent='More precise word (optional), then how strong';
+  $('addChips').innerHTML=W[selCore][selSec].map(t=>`<button class="chip fp${selTer===t?' on':''}" style="background:${col}" data-ter="${esc(t)}">${esc(t)}</button>`).join('')}
+ const lv=$('levels');lv.hidden=!selCore;
+ if(selCore){lv.style.setProperty('--lc',col);
+  lv.innerHTML=LEVELS.map(([n,l],i)=>`<button class="l${i+1}" data-lvl="${n}" style="background:color-mix(in srgb, ${col} ${[22,55,100][i]}%, var(--card))">${l}<small>${'●'.repeat(i+1)}</small></button>`).join('')}
 }
-function addFeeling(p){if(!cur.feelings.some(f=>f.path===p)){cur.feelings.push({core:p.split(' > ')[0],path:p,intensity:3});changed()}renderPicked()}
+const LEVELS=[[1,'A little'],[3,'Quite'],[5,'Very']];
+const lvName=n=>n<=2?'a little':n===3?'quite':'very';
+let selTer=null;
+function addFeeling(p,n){const i=cur.feelings.findIndex(f=>f.path===p);
+ if(i>=0)cur.feelings[i].intensity=n;else cur.feelings.push({core:p.split(' > ')[0],path:p,intensity:n});
+ changed();renderPicked()}
 $('wheel').addEventListener('click',e=>{const p=e.target.closest('path');if(!p)return;
- if(p.dataset.core){selCore=selCore===p.dataset.core?null:p.dataset.core;selSec=null}
- else if(p.dataset.sec){const s=p.dataset.sec,path=selCore+' > '+s;
-  if(selSec===s){selSec=null}else{selSec=s;if(!cur.feelings.some(f=>f.path.startsWith(path)))addFeeling(path)}}
+ if(p.dataset.core){selCore=selCore===p.dataset.core?null:p.dataset.core;selSec=null;selTer=null}
+ else if(p.dataset.sec){selSec=selSec===p.dataset.sec?null:p.dataset.sec;selTer=null}
  drawWheel()});
-$('addChips').addEventListener('click',e=>{const b=e.target.closest('[data-addf]');if(!b)return;const p=b.dataset.addf;
- if(selSec){const base=selCore+' > '+selSec,i=cur.feelings.findIndex(f=>f.path===base);
-  if(i>=0&&p!==base){cur.feelings[i]={core:selCore,path:p,intensity:cur.feelings[i].intensity||3};changed();renderPicked()}else addFeeling(p)}
- else addFeeling(p);
- selCore=null;selSec=null;drawWheel()});
+$('addChips').addEventListener('click',e=>{const b=e.target.closest('[data-ter]');if(!b)return;selTer=selTer===b.dataset.ter?null:b.dataset.ter;drawWheel()});
+$('levels').addEventListener('click',e=>{const b=e.target.closest('[data-lvl]');if(!b||!selCore)return;
+ const path=[selCore,selSec,selTer].filter(Boolean).join(' > ');addFeeling(path,+b.dataset.lvl);
+ selCore=selSec=selTer=null;drawWheel()});
 
 /* ---------- today render ---------- */
-const dots=n=>'●'.repeat(n)+'○'.repeat(5-n);
 function renderPicked(){
- $('picked').innerHTML=cur.feelings.length?cur.feelings.map((f,i)=>`<span class="fchip" style="background:${COL[f.core]||'#888'}"><button data-cyc="${i}" aria-label="${esc(f.path)}, intensity ${f.intensity}. Tap to change">${esc(f.path.split(' > ').pop())} <span class="dots">${dots(f.intensity)}</span></button><button class="rm" data-rmf="${i}" aria-label="Remove ${esc(f.path)}">×</button></span>`).join(''):'<span class="empty">None yet</span>';
+ $('picked').innerHTML=cur.feelings.length?cur.feelings.map((f,i)=>`<span class="fchip" style="background:${COL[f.core]||'#888'}"><button data-cyc="${i}" aria-label="${esc(f.path)}, ${lvName(f.intensity)}. Tap to change">${esc(f.path.split(' > ').pop())} <span class="lv">· ${lvName(f.intensity)}</span></button><button class="rm" data-rmf="${i}" aria-label="Remove ${esc(f.path)}">×</button></span>`).join(''):'<span class="empty">None yet</span>';
  $('intHint').hidden=!cur.feelings.length;
 }
 $('picked').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.rmf!=null){cur.feelings.splice(+b.dataset.rmf,1)}
- else if(b.dataset.cyc!=null){const f=cur.feelings[+b.dataset.cyc];f.intensity=f.intensity>=5?1:f.intensity+1}
+ else if(b.dataset.cyc!=null){const f=cur.feelings[+b.dataset.cyc];f.intensity=f.intensity<=2?3:f.intensity===3?5:1}
  renderPicked();changed()});
 
 function renderActs(){
@@ -299,8 +310,8 @@ function loadDay(){
  if(document.activeElement!==$('note'))$('note').value=cur.note;
  renderPicked();renderActs();renderHabs();
 }
-$('prev').onclick=()=>{flush();day=addD(day,-1);selCore=selSec=null;drawWheel();loadDay()};
-$('next').onclick=()=>{if(day>=TODAY)return;flush();day=addD(day,1);selCore=selSec=null;drawWheel();loadDay()};
+$('prev').onclick=()=>{flush();day=addD(day,-1);selCore=selSec=selTer=null;drawWheel();loadDay()};
+$('next').onclick=()=>{if(day>=TODAY)return;flush();day=addD(day,1);selCore=selSec=selTer=null;drawWheel();loadDay()};
 
 /* ---------- GitHub storage ---------- */
 const GH={o:'',r:'daily-log-data',t:''};
