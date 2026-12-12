@@ -431,12 +431,12 @@ function renderOutside(){
  const has=(d,t)=>acts(d).some(a=>typeOf(a)===t);
  const more=logged.filter(d=>acts(d).some(a=>typeOf(a)!=='Recharge')).length;
  const met=(label,n,sub)=>`<div class="met"><small>${label}</small><b>${n} <span>${sub}</span></b></div>`;
- $('owMets').innerHTML=L?met('Days with more than screen or rest',more,'of '+L)+met('Growth days',logged.filter(d=>has(d,'Growth')).length,'of '+L)+met('Social days',logged.filter(d=>has(d,'Social')).length,'of '+L)+met('Active days',logged.filter(d=>has(d,'Active')).length,'of '+L)
+ $('owMets').innerHTML=L?met('Days with more than recharge',more,'of '+L)+met('Growth days',logged.filter(d=>has(d,'Growth')).length,'of '+L)+met('Social days',logged.filter(d=>has(d,'Social')).length,'of '+L)+met('Active days',logged.filter(d=>has(d,'Active')).length,'of '+L)
   :'<p class="empty">No days logged in this period yet.</p>';
  $('owDays').innerHTML=dates.map(d=>{const a=acts(d);let r;
   if(!log[d])r='<span class="faint">not logged</span>';
   else if(!a.length)r='<span class="faint">no activities logged</span>';
-  else r=a.map(x=>`<span class="tag ty-${typeOf(x)}">${esc(x)}</span>`).join('')+(a.every(x=>typeOf(x)==='Recharge')?'<span class="faint">screen or rest only</span>':'');
+  else r=a.map(x=>`<span class="tag ty-${typeOf(x)}">${esc(x)}</span>`).join('')+(a.every(x=>typeOf(x)==='Recharge')?'<span class="faint">recharge only</span>':'');
   return `<div class="dl${d===TODAY?' td':''}">${esc(dayLbl(d))}</div><div>${r}</div>`}).join('');
  const used=new Set();logged.forEach(d=>acts(d).forEach(a=>used.add(typeOf(a))));
  $('owLeg').innerHTML=TYPES.filter(t=>used.has(t)).map(t=>`<span><i class="ty-${t}"></i>${t}</span>`).join('');
