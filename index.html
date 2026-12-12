@@ -159,6 +159,33 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-size:12px;color:var(--mute);font-weight:500;padding:6px 4px;border-bottom:1px solid var(--line)}
 td{padding:10px 4px;border-bottom:1px solid var(--line)}
 td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ty-Social{background:light-dark(#f4c0d1,#5c2036);color:light-dark(#72243e,#fbeaf0)}
+.ty-Active{background:light-dark(#9fe1cb,#0f5544);color:light-dark(#04342c,#e1f5ee)}
+.ty-Growth{background:light-dark(#cecbf6,#3c3489);color:light-dark(#26215c,#eeedfe)}
+.ty-Recharge{background:light-dark(#dcdcdc,#3a3d44);color:light-dark(#2c2c2c,#e4e6ea)}
+.ty-Chores{background:light-dark(#fac775,#5e3b0a);color:light-dark(#412402,#faeeda)}
+.ty-Other{background:light-dark(#e6f1fb,#0c447c);color:light-dark(#0c447c,#e6f1fb)}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;padding:2px}
+.seg button{border:0;background:none;border-radius:999px;padding:6px 12px;min-height:36px;font-size:13px;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.mets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.met{background:var(--bg);border-radius:12px;padding:10px 12px}
+.met small{display:block;font-size:12px;color:var(--mute);line-height:1.3}
+.met b{font-size:24px;font-weight:700}
+.met b span{font-size:13px;font-weight:500;color:var(--mute)}
+h3.sub{font-size:15px;font-weight:700;margin:18px 0 8px}
+.strip{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:6px 10px;align-items:center;font-size:13px}
+.strip .dl{color:var(--mute);white-space:nowrap}
+.strip .dl.td{color:var(--ink);font-weight:700}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;margin:0 4px 3px 0;font-size:13px;font-weight:500}
+.faint{color:var(--mute);font-size:12px}
+.often{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr) auto;gap:8px 10px;align-items:center;font-size:14px}
+.often .bar{height:12px}
+.often .v{font-size:12px;color:var(--mute);white-space:nowrap;text-align:right}
+.arow{display:flex;align-items:center;gap:8px;width:100%;padding:4px 0;border-top:1px solid var(--line)}
+.arow:first-child{border-top:0}
+.arow span{flex:1;font-size:16px}
+.arow select{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px;min-height:40px;padding:4px 8px}
 .cmp{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr);gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .cmp:first-of-type{border-top:0}
 .cmp .nm{grid-row:span 2;font-weight:600;font-size:15px}
@@ -185,8 +212,13 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
     <div class="top5" id="top5"></div>
   </section>
   <section class="card">
-    <div class="sh"><h2>What goes with what</h2><small>Feelings on days with vs without, weighted by intensity</small></div>
-    <div id="cmp"></div>
+    <div class="sh"><h2>Outside work</h2><div class="seg" id="owSeg"><button data-p="7">7 days</button><button data-p="14">14</button><button data-p="30">30</button></div></div>
+    <div class="mets" id="owMets"></div>
+    <h3 class="sub">Day by day</h3><div class="strip" id="owDays"></div>
+    <div class="legend" id="owLeg"></div>
+    <h3 class="sub">How often</h3><div class="often" id="owCnt"></div>
+    <h3 class="sub">Not done in this period</h3><div class="chips" id="owNot"></div>
+    <p class="hint">Set each activity's type with Edit list on Today.</p>
   </section>
   <section class="card">
     <div class="sh"><h2>Export</h2></div>
@@ -208,6 +240,15 @@ Sad:{Lonely:["Isolated","Abandoned"],Vulnerable:["Victimised","Fragile"],Despair
 const CORES=Object.keys(W);
 const COL={};CORES.forEach(c=>COL[c]=getComputedStyle(document.documentElement).getPropertyValue('--'+c).trim());
 const WHY=["Tired","Forgot","No time","Skipped on purpose"];
+const TYPES=["Social","Active","Growth","Recharge","Chores","Other"];
+function guessType(a){const x=a.toLowerCase();
+ if(/movie|series|rest|nap|tv|game|youtube|scroll|football|watch/.test(x))return'Recharge';
+ if(/hik|gym|walk|run|futsal|badminton|swim|bike|cycl|yoga|sport/.test(x))return'Active';
+ if(/family|friend|date|partner|kids|hangout|call/.test(x))return'Social';
+ if(/side project|learn|read|course|study|write|blog|practice/.test(x))return'Growth';
+ if(/chore|clean|cook|laundry|groceries|errand|samsat|admin/.test(x))return'Chores';
+ return'Other'}
+const typeOf=a=>TYPES.includes(cfg.types?.[a])?cfg.types[a]:guessType(a);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -274,12 +315,14 @@ $('picked').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 
 function renderActs(){
  const list=[...cfg.activities];cur.activities.forEach(a=>{if(!list.includes(a))list.push(a)});
- $('acts').innerHTML=list.length?list.map(a=>edit.act&&cfg.activities.includes(a)?`<button class="chip" data-rma="${esc(a)}">${esc(a)} <span class="x">×</span></button>`
-  :`<button class="chip" aria-pressed="${cur.activities.includes(a)}" data-act="${esc(a)}">${esc(a)}</button>`).join(''):'<span class="empty">No activities yet. Tap Edit list to add some.</span>';
+ if(edit.act){$('acts').innerHTML=cfg.activities.length?cfg.activities.map(a=>`<div class="arow"><span>${esc(a)}</span><select data-ty="${esc(a)}" aria-label="Type of ${esc(a)}">${TYPES.map(t=>`<option${typeOf(a)===t?' selected':''}>${t}</option>`).join('')}</select><button class="link" data-rma="${esc(a)}">Remove</button></div>`).join(''):'<span class="empty">Add your first activity below.</span>'}
+ else $('acts').innerHTML=list.length?list.map(a=>`<button class="chip" aria-pressed="${cur.activities.includes(a)}" data-act="${esc(a)}">${esc(a)}</button>`).join(''):'<span class="empty">No activities yet. Tap Edit list to add some.</span>';
  $('actAdd').hidden=!edit.act;
 }
+$('acts').addEventListener('change',e=>{const a=e.target.dataset.ty;if(a==null)return;cfg.types={...(cfg.types||{}),[a]:e.target.value};saveCfg()});
 $('acts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.rma!=null){cfg.activities=cfg.activities.filter(a=>a!==b.dataset.rma);saveCfg();renderActs();return}
+ if(b.dataset.rma!=null){cfg.activities=cfg.activities.filter(a=>a!==b.dataset.rma);if(cfg.types)delete cfg.types[b.dataset.rma];saveCfg();renderActs();return}
+ if(b.dataset.act==null)return;
  const a=b.dataset.act,i=cur.activities.indexOf(a);i<0?cur.activities.push(a):cur.activities.splice(i,1);renderActs();changed()});
 
 function renderHabs(){
@@ -295,7 +338,7 @@ $('habs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
  if(b.dataset.rmh){cfg.habits=cfg.habits.filter(h=>h.id!==b.dataset.rmh);saveCfg();renderHabs();return}
  if(b.dataset.why){const id=b.dataset.why;cur.why[id]=cur.why[id]===b.dataset.w?undefined:b.dataset.w;if(!cur.why[id])delete cur.why[id];renderHabs();changed()}});
 document.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.edit;edit[k]=!edit[k];b.textContent=edit[k]?'Done':'Edit list';k==='act'?renderActs():renderHabs()}));
-function addAct(){const v=$('actIn').value.trim();if(!v||cfg.activities.includes(v))return;cfg.activities.push(v);$('actIn').value='';saveCfg();renderActs()}
+function addAct(){const v=$('actIn').value.trim();if(!v||cfg.activities.includes(v))return;cfg.activities.push(v);cfg.types={...(cfg.types||{}),[v]:guessType(v)};$('actIn').value='';saveCfg();renderActs()}
 function addHab(){const v=$('habIn').value.trim();if(!v)return;cfg.habits.push({id:'h'+Date.now().toString(36),name:v});$('habIn').value='';saveCfg();renderHabs()}
 $('actBtn').onclick=addAct;$('habBtn').onclick=addHab;
 $('actIn').onkeydown=e=>{if(e.key==='Enter')addAct()};$('habIn').onkeydown=e=>{if(e.key==='Enter')addHab()};
@@ -335,7 +378,7 @@ function flush(){clearTimeout(saveT);if(!dirty)return;dirty=false;log[day]={...J
 const qs={};
 const monthOf=m=>{const o={};Object.keys(log).filter(d=>d.startsWith(m)).sort().forEach(d=>o[d]=log[d]);return o};
 async function writeOnce(path,d){
- if(path==='config.json')return writeJSON(path,{habits:cfg.habits,activities:cfg.activities},'Update lists');
+ if(path==='config.json')return writeJSON(path,{habits:cfg.habits,activities:cfg.activities,types:Object.fromEntries(cfg.activities.map(a=>[a,typeOf(a)]))},'Update lists');
  return writeJSON(path,monthOf(d.slice(0,7)),'Log '+d)}
 async function queue(path,d){
  if(!ready()){status('Not connected: set up GitHub to save');return}
@@ -375,14 +418,36 @@ function renderReview(){
  const cnt={};w30.forEach(d=>(log[d].feelings||[]).forEach(f=>{const k=f.path;(cnt[k]??={n:0,s:0}).n++;cnt[k].s+=lvl(f,log[d])}));
  const t5=Object.entries(cnt).sort((a,b)=>b[1].s-a[1].s).slice(0,6);
  $('top5').innerHTML=t5.length?t5.map(([p,n])=>`<span class="chip fp" style="background:${COL[p.split(' > ')[0]]||'#888'}">${esc(p.split(' > ').pop())} · ${n.n}d · avg ${(n.s/n.n).toFixed(1)}</span>`).join(''):'<span class="empty">Nothing logged in the last 30 days yet.</span>';
- // comparison
- const dist=ds_=>{const m={};let t=0;ds_.forEach(d=>(log[d].feelings||[]).forEach(f=>{const w=lvl(f,log[d]);m[f.core]=(m[f.core]||0)+w;t+=w}));return{m,t,n:ds_.length}};
- const bar=r=>r.t?CORES.filter(c=>r.m[c]).map(c=>`<i style="width:${r.m[c]/r.t*100}%;background:${COL[c]}" title="${c} ${Math.round(r.m[c]/r.t*100)}%"></i>`).join(''):'';
- const rows=[...cfg.habits.map(x=>[x.name,d=>!!log[d].habits?.[x.id]]),...cfg.activities.map(a=>[a,d=>(log[d].activities||[]).includes(a)])];
- const out=rows.map(([nm,f])=>{const w=dist(days.filter(f)),wo=dist(days.filter(d=>!f(d)));if(!w.n||!wo.n)return'';
-  return `<div class="cmp"><div class="nm">${esc(nm)}</div><div class="bl"><b>With</b><div class="bar">${bar(w)}</div><em>${w.n} d</em></div><div class="bl"><b>Without</b><div class="bar">${bar(wo)}</div><em>${wo.n} d</em></div></div>`}).join('');
- $('cmp').innerHTML=out||'<p class="empty">Shows up once you have days both with and without an activity or habit. A couple of weeks of logging makes it useful.</p>';
+ renderOutside();
 }
+let owP=7;try{owP=+localStorage.getItem('dl.owP')||7}catch{}
+const dayLbl=s=>s===TODAY?'Today':s===addD(TODAY,-1)?'Yesterday':pd(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric'});
+const agoLbl=s=>{const n=Math.round((pd(TODAY)-pd(s))/864e5);return n===0?'today':n===1?'yesterday':n+' days ago'};
+function renderOutside(){
+ document.querySelectorAll('#owSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.p===owP));
+ const dates=[];for(let i=owP-1;i>=0;i--)dates.push(addD(TODAY,-i));
+ const logged=dates.filter(d=>log[d]);const L=logged.length;
+ const acts=d=>(log[d]?.activities||[]).map(String);
+ const has=(d,t)=>acts(d).some(a=>typeOf(a)===t);
+ const more=logged.filter(d=>acts(d).some(a=>typeOf(a)!=='Recharge')).length;
+ const met=(label,n,sub)=>`<div class="met"><small>${label}</small><b>${n} <span>${sub}</span></b></div>`;
+ $('owMets').innerHTML=L?met('Days with more than screen or rest',more,'of '+L)+met('Growth days',logged.filter(d=>has(d,'Growth')).length,'of '+L)+met('Social days',logged.filter(d=>has(d,'Social')).length,'of '+L)+met('Active days',logged.filter(d=>has(d,'Active')).length,'of '+L)
+  :'<p class="empty">No days logged in this period yet.</p>';
+ $('owDays').innerHTML=dates.map(d=>{const a=acts(d);let r;
+  if(!log[d])r='<span class="faint">not logged</span>';
+  else if(!a.length)r='<span class="faint">no activities logged</span>';
+  else r=a.map(x=>`<span class="tag ty-${typeOf(x)}">${esc(x)}</span>`).join('')+(a.every(x=>typeOf(x)==='Recharge')?'<span class="faint">screen or rest only</span>':'');
+  return `<div class="dl${d===TODAY?' td':''}">${esc(dayLbl(d))}</div><div>${r}</div>`}).join('');
+ const used=new Set();logged.forEach(d=>acts(d).forEach(a=>used.add(typeOf(a))));
+ $('owLeg').innerHTML=TYPES.filter(t=>used.has(t)).map(t=>`<span><i class="ty-${t}"></i>${t}</span>`).join('');
+ const C={};logged.forEach(d=>acts(d).forEach(a=>C[a]=(C[a]||0)+1));
+ const last={};Object.keys(log).sort().forEach(d=>acts(d).forEach(a=>last[a]=d));
+ const rows=Object.entries(C).sort((a,b)=>b[1]-a[1]);
+ $('owCnt').innerHTML=rows.length?rows.map(([a,n])=>`<div>${esc(a)}</div><div class="bar"><i class="ty-${typeOf(a)}" style="width:${n/L*100}%"></i></div><div class="v">${n} d · ${esc(agoLbl(last[a]))}</div>`).join(''):'<p class="empty" style="grid-column:1/-1">Nothing logged in this period.</p>';
+ const not=cfg.activities.filter(a=>!C[a]);
+ $('owNot').innerHTML=not.length?not.map(a=>`<span class="tag ty-${typeOf(a)}">${esc(a)}${last[a]?' · '+esc(agoLbl(last[a])):' · never'}</span>`).join(''):'<span class="empty">You did everything on your list at least once.</span>';
+}
+$('owSeg').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;owP=+b.dataset.p;try{localStorage.setItem('dl.owP',owP)}catch{}renderOutside()});
 $('cal').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;flush();day=b.dataset.go;show('today');loadDay()});
 $('csvBtn').addEventListener('click',async()=>{
  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -414,7 +479,7 @@ async function boot(){
  status('Loading from GitHub…');
  try{
   const c=await readJSON('config.json');
-  if(c){cfg={habits:Array.isArray(c.habits)?c.habits.filter(h=>h&&h.id&&h.name).map(h=>({id:String(h.id),name:String(h.name)})):[],activities:Array.isArray(c.activities)?c.activities.map(String):[]}}
+  if(c){cfg={habits:Array.isArray(c.habits)?c.habits.filter(h=>h&&h.id&&h.name).map(h=>({id:String(h.id),name:String(h.name)})):[],activities:Array.isArray(c.activities)?c.activities.map(String):[],types:c.types&&typeof c.types==='object'?Object.fromEntries(Object.entries(c.types).filter(([k,v])=>typeof v==='string'&&TYPES.includes(v))):{}}}
   else{cfg={habits:[{id:'h_read',name:'Read 20 minutes'},{id:'h_move',name:'Exercise or walk'},{id:'h_phone',name:'No phone after 11pm'}],activities:['Gym','Walk','Reading','Family','Friends','Cooking','Gaming','Movies / series','Side project','Chores','Rest']};await writeJSON('config.json',cfg,'Starter lists')}
   const r=await api('log');let files=[];
   if(r.ok)files=(await r.json()).filter(f=>/^\d{4}-\d{2}\.json$/.test(f.name));else if(r.status!==404)throw new Error('GitHub '+r.status);
